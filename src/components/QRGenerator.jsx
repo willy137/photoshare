@@ -13,7 +13,7 @@ export default function QRGenerator({ url, fileName = 'qr-evento' }) {
     QRCode.toDataURL(url, {
       width: 320,
       margin: 2,
-      color: { dark: '#2c2a29', light: '#ffffff' },
+      color: { dark: '#1b2620', light: '#ffffff' },
     }).then((d) => { if (active) setDataUrl(d); })
       .catch((err) => console.error('Error QR:', err));
     return () => { active = false; };
@@ -42,18 +42,27 @@ export default function QRGenerator({ url, fileName = 'qr-evento' }) {
   };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.85rem' }}>
       {dataUrl ? (
-        <img src={dataUrl} alt="Código QR del evento" style={{
-          width: 220, height: 220, borderRadius: 12, border: '1px solid var(--border)',
-          background: '#fff', padding: 8
-        }} />
+        <div style={{
+          padding: 12,
+          borderRadius: 16,
+          border: '1px solid var(--border)',
+          background: '#fff',
+          boxShadow: 'var(--shadow-sm)',
+        }}>
+          <img
+            src={dataUrl}
+            alt="Código QR del evento"
+            style={{ width: 220, height: 220, display: 'block', borderRadius: 8 }}
+          />
+        </div>
       ) : (
         <div style={{ width: 220, height: 220, display: 'grid', placeItems: 'center', color: 'var(--muted)' }}>
           Generando QR...
         </div>
       )}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+      <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', justifyContent: 'center' }}>
         <button type="button" className="btn btn-primary" onClick={handleDownload} disabled={!dataUrl}>
           <Download size={18} /> Descargar QR
         </button>
@@ -61,7 +70,7 @@ export default function QRGenerator({ url, fileName = 'qr-evento' }) {
           {copied ? <Check size={18} /> : <Copy size={18} />} {copied ? 'Copiado' : 'Copiar enlace'}
         </button>
       </div>
-      <p style={{ fontSize: '0.8rem', color: 'var(--muted)', wordBreak: 'break-all', textAlign: 'center' }}>
+      <p style={{ fontSize: '0.8rem', color: 'var(--muted)', wordBreak: 'break-all', textAlign: 'center', maxWidth: 520 }}>
         {url}
       </p>
     </div>

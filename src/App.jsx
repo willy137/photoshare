@@ -7,7 +7,7 @@ import NotFound from './pages/NotFound.jsx';
 
 export default function App() {
   return (
-    <>
+    <div className="app-shell">
       <Header />
       <main className="container">
         <Routes>
@@ -17,6 +17,9 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>
-    </>
+      <footer className="footer">
+        Álbum privado para compartir recuerdos especiales
+      </footer>
+    </div>
   );
 }

@@ -5,14 +5,18 @@
  *   Quién tiene acceso: Cualquier persona (anónimo)
  */
 
+const ADMIN_HASH_ITERATIONS = 1000;
+const ADMIN_SESSION_TTL_SECONDS = 7200; // 2 horas
+const ADMIN_MAX_FAILED_ATTEMPTS = 5;
+const ADMIN_LOCKOUT_SECONDS = 600; // 10 minutos
+
 function doGet(e) {
   try {
     const action = (e && e.parameter && e.parameter.action) || '';
-    if (action === 'listEvents') {
-      return jsonResponse({ ok: true, events: listarEventos() });
-    }
-    if (action === 'status') {
-      return jsonResponse(obtenerEstado_());
+    if (action === 'getEvent') {
+      const id = (e.parameter && e.parameter.id) || '';
+      const token = (e.parameter && e.parameter.token) || '';
+      return jsonResponse(obtenerEventoPublico_(id, token));
     }
     return jsonResponse({ ok: true, mensaje: 'PhotoShare API activa' });
   } catch (err) {
@@ -25,13 +29,146 @@ function doPost(e) {
     const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = body.action || '';
 
-    if (action === 'createEvent') return jsonResponse(crearEvento(body));
-    if (action === 'closeEvent') return jsonResponse(cerrarEvento(body.id));
+    if (action === 'adminLogin') return jsonResponse(iniciarSesionAdmin_(body.password));
+    if (action === 'adminLogout') return jsonResponse(cerrarSesionAdmin_(body.adminToken));
     if (action === 'uploadPhotos') return jsonResponse(subirFotografias(body));
+
+    // Endpoints exclusivos de administración (protegidos con sesión en backend)
+    if (action === 'listEvents') {
+      requireAdminSession_(body.adminToken);
+      return jsonResponse({ ok: true, events: listarEventos() });
+    }
+    if (action === 'createEvent') {
+      requireAdminSession_(body.adminToken);
+      return jsonResponse(crearEvento(body));
+    }
+    if (action === 'closeEvent') {
+      requireAdminSession_(body.adminToken);
+      return jsonResponse(cerrarEvento(body.id));
+    }
+    if (action === 'status') {
+      requireAdminSession_(body.adminToken);
+      return jsonResponse(obtenerEstado_());
+    }
 
     return jsonResponse({ ok: false, error: 'Acción no reconocida' });
   } catch (err) {
-    return jsonResponse({ ok: false, error: err.message || 'Error interno' });
+    return jsonResponse({
+      ok: false,
+      error: err.message || 'Error interno',
+      ...(err.code ? { code: err.code } : {}),
+    });
+  }
+}
+
+/* ===================== AUTENTICACIÓN ADMIN (BACKEND) ===================== */
+
+/**
+ * Ejecuta esta función UNA VEZ desde el editor de Apps Script
+ * para guardar el hash SHA-256 con salt de tu contraseña de administrador.
+ * IMPORTANTE: después de ejecutarla, borra la contraseña del código.
+ */
+function configurarPasswordAdmin() {
+  const nuevaPassword = 'CAMBIA_ESTA_CONTRASENA'; // <--- Cámbiala antes de ejecutar (mín. 8 caracteres)
+  if (!nuevaPassword || nuevaPassword === 'CAMBIA_ESTA_CONTRASENA' || nuevaPassword.length < 8) {
+    throw new Error('Define una contraseña segura de al menos 8 caracteres antes de ejecutar configurarPasswordAdmin().');
+  }
+
+  const salt = Utilities.getUuid().replace(/-/g, '');
+  const hash = hashPassword_(nuevaPassword, salt);
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty('ADMIN_SALT', salt);
+  props.setProperty('ADMIN_PASSWORD_HASH', hash);
+
+  Logger.log('Contraseña de administrador guardada como hash SHA-256 con salt.');
+  Logger.log('Por seguridad, borra ahora el texto de nuevaPassword y guarda el script.');
+}
+
+function bytesToHex_(bytes) {
+  return bytes
+    .map((b) => ('0' + (b & 0xff).toString(16)).slice(-2))
+    .join('');
+}
+
+function hashPassword_(password, salt) {
+  let digest = String(salt) + ':' + String(password);
+  for (let i = 0; i < ADMIN_HASH_ITERATIONS; i++) {
+    digest = bytesToHex_(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, digest, Utilities.Charset.UTF_8)
+    );
+  }
+  return digest;
+}
+
+function timingSafeEqual_(a, b) {
+  const strA = String(a || '');
+  const strB = String(b || '');
+  if (strA.length !== strB.length) return false;
+  let diff = 0;
+  for (let i = 0; i < strA.length; i++) {
+    diff |= strA.charCodeAt(i) ^ strB.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function iniciarSesionAdmin_(password) {
+  const cache = CacheService.getScriptCache();
+  const attemptsKey = 'admin_failed_attempts';
+  const failed = Number(cache.get(attemptsKey) || '0');
+
+  if (failed >= ADMIN_MAX_FAILED_ATTEMPTS) {
+    return {
+      ok: false,
+      code: 'LOCKED',
+      error: 'Demasiados intentos fallidos. Espera 10 minutos e intenta nuevamente.',
+    };
+  }
+
+  const props = PropertiesService.getScriptProperties();
+  const salt = props.getProperty('ADMIN_SALT');
+  const storedHash = props.getProperty('ADMIN_PASSWORD_HASH');
+
+  if (!salt || !storedHash) {
+    return {
+      ok: false,
+      error: 'Contraseña de admin no configurada. Ejecuta configurarPasswordAdmin() en el editor de Apps Script.',
+    };
+  }
+
+  const candidateHash = hashPassword_(String(password || ''), salt);
+  if (!timingSafeEqual_(candidateHash, storedHash)) {
+    cache.put(attemptsKey, String(failed + 1), ADMIN_LOCKOUT_SECONDS);
+    return {
+      ok: false,
+      error: 'Contraseña incorrecta',
+    };
+  }
+
+  cache.remove(attemptsKey);
+  const adminToken = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  cache.put('admin_session_' + adminToken, '1', ADMIN_SESSION_TTL_SECONDS);
+
+  return {
+    ok: true,
+    adminToken,
+    expiresInSeconds: ADMIN_SESSION_TTL_SECONDS,
+  };
+}
+
+function cerrarSesionAdmin_(adminToken) {
+  if (adminToken) {
+    CacheService.getScriptCache().remove('admin_session_' + String(adminToken));
+  }
+  return { ok: true };
+}
+
+function requireAdminSession_(adminToken) {
+  const token = String(adminToken || '').trim();
+  const valid = token && CacheService.getScriptCache().get('admin_session_' + token) === '1';
+  if (!valid) {
+    const err = new Error('Sesión expirada o no autorizada. Vuelve a iniciar sesión.');
+    err.code = 'UNAUTHORIZED';
+    throw err;
   }
 }
 
@@ -215,6 +352,25 @@ function listarEventos() {
       : '';
     return obj;
   }).reverse();
+}
+
+function obtenerEventoPublico_(id, token) {
+  if (!id) throw new Error('Falta el ID del evento');
+  const ev = buscarEvento_(id);
+  if (!ev) return { ok: false, error: 'Evento no encontrado' };
+  if (!token || !timingSafeEqual_(ev.tokenAcceso, token)) {
+    return { ok: false, error: 'El enlace del evento no es válido' };
+  }
+  return {
+    ok: true,
+    event: {
+      id: ev.id,
+      nombre: ev.nombre,
+      descripcion: ev.descripcion,
+      fechaCreacion: ev.fechaCreacion,
+      estado: ev.estado,
+    },
+  };
 }
 
 function buscarEvento_(id) {

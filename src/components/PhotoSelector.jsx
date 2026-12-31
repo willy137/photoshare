@@ -21,25 +21,23 @@ export default function PhotoSelector({ onFilesSelected, disabled }) {
   return (
     <div>
       <div
-        className="dropzone"
+        className={`dropzone ${dragging ? 'dropzone-dragging' : ''}`}
         onClick={() => !disabled && inputRef.current?.click()}
         onDragOver={(e) => { e.preventDefault(); if (!disabled) setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        style={{
-          opacity: disabled ? 0.5 : 1,
-          borderColor: dragging ? 'var(--gold-dark)' : undefined,
-          background: dragging ? '#f5edd9' : undefined,
-        }}
+        style={{ opacity: disabled ? 0.55 : 1 }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => { if (e.key === 'Enter' && !disabled) inputRef.current?.click(); }}
       >
-        <UploadCloud size={36} color="#c5a059" style={{ marginBottom: '0.5rem' }} />
-        <p style={{ fontWeight: 600, marginBottom: '0.25rem' }}>
+        <div className="icon-bubble">
+          <UploadCloud size={26} />
+        </div>
+        <p style={{ fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text)' }}>
           Toca para seleccionar fotos o arrástralas aquí
         </p>
-        <p style={{ color: 'var(--muted)', fontSize: '0.9rem' }}>
+        <p style={{ color: 'var(--muted)', fontSize: '0.88rem' }}>
           JPG, PNG o WEBP · Máx. {MAX_FILE_SIZE_MB} MB por foto · Hasta {MAX_FILES_PER_UPLOAD} por envío
         </p>
       </div>

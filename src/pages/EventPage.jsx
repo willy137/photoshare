@@ -30,7 +30,7 @@ export default function EventPage() {
   useEffect(() => {
     let active = true;
     setLoadingEvent(true);
-    getEventById(id)
+    getEventById(id, token)
       .then((ev) => { if (active) setEvent(ev); })
       .catch((err) => {
         if (active) {
@@ -40,7 +40,7 @@ export default function EventPage() {
       })
       .finally(() => { if (active) setLoadingEvent(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, token]);
 
   const handleFilesSelected = (fileList) => {
     const errors = addFiles(fileList);
@@ -82,9 +82,11 @@ export default function EventPage() {
 
   if (!event.estado) {
     return (
-      <div className="card" style={{ textAlign: 'center', padding: '2rem' }}>
-        <Lock size={36} color="#c0392b" style={{ marginBottom: '0.5rem' }} />
-        <h2>Este evento está cerrado</h2>
+      <div className="card" style={{ textAlign: 'center', padding: '2.25rem 1.5rem' }}>
+        <div className="icon-bubble" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+          <Lock size={24} />
+        </div>
+        <h2 className="section-title">Este evento está cerrado</h2>
         <p style={{ color: 'var(--muted)', margin: '0.75rem 0 1.25rem' }}>
           Las cargas de fotografías para «{event.nombre}» ya no están disponibles.
         </p>

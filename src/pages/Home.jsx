@@ -1,52 +1,56 @@
-import { Link } from 'react-router-dom';
-import { Heart, QrCode, Upload, Images } from 'lucide-react';
+import { Heart, QrCode, Upload, Images, Sparkles } from 'lucide-react';
 
 export default function Home() {
   return (
     <div>
-      <div className="card" style={{ textAlign: 'center', padding: '2.5rem 1.5rem' }}>
-        <Heart size={40} color="#c5a059" fill="#c5a059" style={{ marginBottom: '0.75rem' }} />
-        <h1 className="wedding-title" style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>
-          PhotoShare · Bodas
+      <section className="card hero-card">
+        <div className="eyebrow">
+          <Sparkles size={13} /> Álbum compartido
+        </div>
+        <h1 className="wedding-title">
+          Comparte cada momento especial
         </h1>
-        <p className="wedding-subtitle" style={{ maxWidth: 560, margin: '0 auto 1.5rem' }}>
-          Comparte las fotos de nuestra boda en segundos. Escanea el código QR del evento,
-          selecciona tus fotografías favoritas y súbelas directamente a nuestro álbum privado.
-          Sin registro, sin instalar apps. 💍
+        <p className="wedding-subtitle" style={{ maxWidth: 540, margin: '0 auto' }}>
+          Escanea el código QR del evento, elige tus fotografías favoritas y súbelas
+          directamente a nuestro álbum privado. Sin registros ni instalaciones.
         </p>
-        <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <Link to="/admin" className="btn btn-primary">
-            Panel de administración
-          </Link>
+        <div style={{ marginTop: '1.35rem', display: 'inline-flex', alignItems: 'center', gap: '0.45rem', color: 'var(--primary)', fontWeight: 600, fontSize: '0.9rem' }}>
+          <Heart size={16} color="#c97b63" fill="#c97b63" />
+          Solo necesitas la cámara de tu celular
         </div>
-      </div>
+      </section>
 
-      <div style={{
-        display: 'grid', gap: '1rem', marginTop: '1.5rem',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))'
-      }}>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <QrCode size={32} color="#c5a059" style={{ marginBottom: '0.5rem' }} />
-          <h3>1. Escanea el QR</h3>
-          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Abre la cámara de tu celular y apunta al código QR que compartimos en la boda.
+      <section className="steps-grid">
+        <div className="card step-card">
+          <div className="icon-bubble">
+            <QrCode size={24} />
+          </div>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>1. Escanea el QR</h3>
+          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.4rem' }}>
+            Abre la cámara de tu celular y apunta al código QR que compartimos en la celebración.
           </p>
         </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <Images size={32} color="#c5a059" style={{ marginBottom: '0.5rem' }} />
-          <h3>2. Selecciona tus fotos</h3>
-          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Elige una o varias fotos (JPG, PNG o WEBP) y revisa la vista previa antes de enviar.
+
+        <div className="card step-card">
+          <div className="icon-bubble icon-bubble-accent">
+            <Images size={24} />
+          </div>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>2. Selecciona tus fotos</h3>
+          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.4rem' }}>
+            Elige una o varias fotos (JPG, PNG o WEBP) y revisa la vista previa antes de enviarlas.
           </p>
         </div>
-        <div className="card" style={{ textAlign: 'center' }}>
-          <Upload size={32} color="#c5a059" style={{ marginBottom: '0.5rem' }} />
-          <h3>3. Sube al álbum</h3>
-          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.35rem' }}>
-            Pulsa «Subir fotografías» y listo: las guardamos en la carpeta privada del evento.
+
+        <div className="card step-card">
+          <div className="icon-bubble">
+            <Upload size={24} />
+          </div>
+          <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>3. Sube al álbum</h3>
+          <p style={{ color: 'var(--muted)', fontSize: '0.92rem', marginTop: '0.4rem' }}>
+            Pulsa «Subir fotografías» y listo: se guardan de forma privada en la carpeta del evento.
           </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

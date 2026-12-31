@@ -1,7 +1,16 @@
 const STORAGE_KEY = 'photoshare_events_v1';
+const ADMIN_TOKEN_KEY = 'ps_admin_token';
 const APPS_SCRIPT_URL = (import.meta.env.VITE_APPS_SCRIPT_URL || '').trim();
 
 export const isBackendConfigured = Boolean(APPS_SCRIPT_URL);
+
+export function getAdminToken() {
+  return sessionStorage.getItem(ADMIN_TOKEN_KEY) || '';
+}
+
+export function clearAdminToken() {
+  sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+}
 
 function generateId() {
   const arr = new Uint8Array(6);
@@ -32,17 +41,56 @@ async function parseAppsScriptResponse(res) {
     );
   }
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || `Error del servidor (HTTP ${res.status})`);
+    const err = new Error(data.error || `Error del servidor (HTTP ${res.status})`);
+    if (data.code) err.code = data.code;
+    throw err;
   }
   return data;
 }
 
+async function postAppsScript(payload) {
+  const res = await fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    // text/plain evita el preflight CORS que Apps Script no soporta
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+  });
+  return parseAppsScriptResponse(res);
+}
+
+export async function adminLogin(password) {
+  if (!isBackendConfigured) {
+    throw new Error(
+      'El inicio de sesión seguro requiere configurar VITE_APPS_SCRIPT_URL en .env y desplegar Apps Script.'
+    );
+  }
+  const data = await postAppsScript({ action: 'adminLogin', password });
+  if (!data.adminToken) {
+    throw new Error('El servidor no devolvió un token de sesión.');
+  }
+  sessionStorage.setItem(ADMIN_TOKEN_KEY, data.adminToken);
+  return data;
+}
+
+export async function adminLogout() {
+  const token = getAdminToken();
+  clearAdminToken();
+  if (isBackendConfigured && token) {
+    try {
+      await postAppsScript({ action: 'adminLogout', adminToken: token });
+    } catch {
+      // Ya se limpió la sesión local
+    }
+  }
+}
+
 export async function listEvents() {
   if (isBackendConfigured) {
-    const res = await fetch(`${APPS_SCRIPT_URL}?action=listEvents`, {
-      redirect: 'follow',
+    const data = await postAppsScript({
+      action: 'listEvents',
+      adminToken: getAdminToken(),
     });
-    const data = await parseAppsScriptResponse(res);
     return Array.isArray(data.events) ? data.events : [];
   }
   return getLocalEvents();
@@ -59,14 +107,11 @@ export async function createEvent({ nombre, descripcion }) {
   };
 
   if (isBackendConfigured) {
-    const res = await fetch(APPS_SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      // text/plain evita el preflight CORS que Apps Script no soporta
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'createEvent', ...nuevo }),
+    const data = await postAppsScript({
+      action: 'createEvent',
+      adminToken: getAdminToken(),
+      ...nuevo,
     });
-    const data = await parseAppsScriptResponse(res);
     if (!data.event || !data.event.carpetaDriveId) {
       throw new Error(
         'El evento se envió, pero Apps Script no devolvió carpetaDriveId. Revisa el despliegue y permisos de Drive.'
@@ -83,13 +128,11 @@ export async function createEvent({ nombre, descripcion }) {
 
 export async function closeEvent(id) {
   if (isBackendConfigured) {
-    const res = await fetch(APPS_SCRIPT_URL, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'closeEvent', id }),
+    return postAppsScript({
+      action: 'closeEvent',
+      adminToken: getAdminToken(),
+      id,
     });
-    return parseAppsScriptResponse(res);
   }
   const events = getLocalEvents().map((ev) =>
     ev.id === id ? { ...ev, estado: false } : ev
@@ -98,8 +141,20 @@ export async function closeEvent(id) {
   return events;
 }
 
-export async function getEventById(id) {
-  const events = await listEvents();
+export async function getEventById(id, token = '') {
+  if (isBackendConfigured) {
+    const params = new URLSearchParams({
+      action: 'getEvent',
+      id,
+      token,
+    });
+    const res = await fetch(`${APPS_SCRIPT_URL}?${params.toString()}`, {
+      redirect: 'follow',
+    });
+    const data = await parseAppsScriptResponse(res);
+    return data.event || null;
+  }
+  const events = getLocalEvents();
   return events.find((ev) => ev.id === id) || null;
 }
 

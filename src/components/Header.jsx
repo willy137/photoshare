@@ -6,14 +6,11 @@ export default function Header() {
     <header className="header">
       <div className="container header-inner">
         <Link to="/" className="brand">
-          <Heart size={20} color="#c5a059" fill="#c5a059" />
+          <span className="brand-icon" aria-hidden="true">
+            <Heart size={18} color="#2d6a4f" fill="#2d6a4f" />
+          </span>
           Photo<span>Share</span>
         </Link>
-        <nav>
-          <Link to="/admin" className="btn btn-secondary" style={{ padding: '0.5rem 0.9rem' }}>
-            Administración
-          </Link>
-        </nav>
       </div>
     </header>
   );
