@@ -101,9 +101,6 @@ export default function AdminPage() {
           />
           <button type="submit" className="btn btn-primary">Entrar</button>
         </form>
-        <p style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.75rem' }}>
-          Contraseña por defecto: <code>boda2026</code> (cámbiala con <code>VITE_ADMIN_PASSWORD</code> en <code>.env</code>)
-        </p>
       </div>
     );
   }
